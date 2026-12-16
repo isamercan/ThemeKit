@@ -103,6 +103,7 @@ public extension View {
             content()
                 .padding(BottomSheetMetrics.contentPadding(contentPadding))
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .modifier(SheetSharedSideSafeArea())
                 .sheetDetents(detents, dragIndicator: showsDragIndicator, detached: detached)
                 .modifier(SheetChrome(detached: detached, surface: surface, radius: radius))
         }
@@ -117,6 +118,37 @@ enum BottomSheetMetrics {
         if let insets { return insets }
         let md = Theme.SpacingKey.md.value
         return EdgeInsets(top: md, leading: md, bottom: md, trailing: md)
+    }
+
+    /// The side safe area a sheet keeps: only what both edges share. A sheet
+    /// runs edge to edge, so an inset on one side alone — a system strip
+    /// beside the screen, as on iPhone Duo — would leave its content off
+    /// centre; a notch on both sides in landscape is still kept.
+    static func sharedSideInset(_ insets: EdgeInsets) -> CGFloat {
+        max(0, min(insets.leading, insets.trailing))
+    }
+}
+
+/// Lays a sheet's content out across the sheet's full width, keeping only the
+/// side safe area both edges share (``BottomSheetMetrics/sharedSideInset(_:)``).
+/// The system hands a sheet the window's side insets even where the sheet
+/// covers what caused them, so content inside it would otherwise stop short of
+/// one edge.
+struct SheetSharedSideSafeArea: ViewModifier {
+    @State private var sideInset: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, sideInset)
+            .ignoresSafeArea(.container, edges: .horizontal)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear
+                        .onChangeCompat(of: proxy.safeAreaInsets, initial: true) { _, insets in
+                            sideInset = BottomSheetMetrics.sharedSideInset(insets)
+                        }
+                }
+            )
     }
 }
 
@@ -212,6 +244,7 @@ private struct SheetHostModifier: ViewModifier {
                 request.content
                     .padding(BottomSheetMetrics.contentPadding(request.contentPadding))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .modifier(SheetSharedSideSafeArea())
                     .sheetDetents(request.detents, dragIndicator: request.showsDragIndicator, detached: request.detached)
                     .modifier(SheetChrome(detached: request.detached, surface: request.surface, radius: request.radius))
             }
