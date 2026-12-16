@@ -7,6 +7,15 @@ breaking changes bump the **major**.
 
 ## [Unreleased]
 
+## [1.26.1] - 2026-12-16
+
+### Fixed
+
+- **Bottom sheets keep only the side safe area both edges share.** The system hands a sheet the window's side
+  insets even where the sheet covers what caused them, so on iPhone Duo the trailing system strip left the content
+  of every `.bottomSheet` and `sheetHost()` sheet short of its right edge. A one-sided inset is now dropped and the
+  content sits symmetrically; a notch on both sides in landscape is still kept.
+
 ## [1.26.0] - 2026-10-08
 
 ### Added
