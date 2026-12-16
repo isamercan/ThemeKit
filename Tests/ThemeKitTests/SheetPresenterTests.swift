@@ -54,6 +54,18 @@ final class SheetPresenterTests: XCTestCase {
         XCTAssertEqual(BottomSheetMetrics.contentPadding(spec), spec)
     }
 
+    /// A sheet keeps only the side inset both edges share: none for a strip on
+    /// one side (iPhone Duo), the notch's when it is on both (landscape).
+    func testSheetKeepsOnlyTheSharedSideInset() {
+        XCTAssertEqual(BottomSheetMetrics.sharedSideInset(EdgeInsets()), 0)
+        XCTAssertEqual(BottomSheetMetrics.sharedSideInset(
+            EdgeInsets(top: 0, leading: 0, bottom: 34, trailing: 92)), 0)
+        XCTAssertEqual(BottomSheetMetrics.sharedSideInset(
+            EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59)), 59)
+        XCTAssertEqual(BottomSheetMetrics.sharedSideInset(
+            EdgeInsets(top: 0, leading: 47, bottom: 21, trailing: 59)), 47)
+    }
+
     func testDismissClears() {
         let sheet = SheetPresenter()
         sheet.present { Text("x") }
