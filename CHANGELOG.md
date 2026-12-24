@@ -7,6 +7,8 @@ breaking changes bump the **major**.
 
 ## [Unreleased]
 
+## [1.26.2] - 2026-12-24
+
 ### Fixed
 
 - **Pushing a screen with a styled `.buttonDock` no longer freezes the app.** A style pads the bar by
