@@ -183,7 +183,16 @@ struct ButtonDockChromeHost: View {
                                            value: proxy.safeAreaInsets.bottom)
                 }
             )
-            .onPreferenceChange(ButtonDockSafeAreaKey.self) { safeAreaBottomInset = $0 }
+            // Only written when it moves by a point or more. A style pads the bar by this
+            // value and the probe reads the safe area under the bar, so the measured inset
+            // can flip by floating-point noise (34.00000000000004 and 34.000000000000114 on
+            // 3x screens) on every pass, and layout never settled: a watchdog kill on push.
+            // The raw values are compared: rounding first would still let 33.33 and 33.67
+            // through as 33 and 34.
+            .onPreferenceChange(ButtonDockSafeAreaKey.self) { inset in
+                guard abs(inset - safeAreaBottomInset) >= 1 else { return }
+                safeAreaBottomInset = inset
+            }
     }
 }
 

@@ -7,6 +7,15 @@ breaking changes bump the **major**.
 
 ## [Unreleased]
 
+## [1.26.2] - 2026-12-24
+
+### Fixed
+
+- **Pushing a screen with a styled `.buttonDock` no longer freezes the app.** A style pads the bar by
+  `safeAreaBottomInset` and the inset is measured under the bar, so on 3x screens floating-point noise in the
+  measurement could keep layout from ever settling. `ButtonDockChromeStyleConfiguration.safeAreaBottomInset` now only
+  changes when the inset moves by a point or more.
+
 ## [1.26.1] - 2026-12-16
 
 ### Fixed
