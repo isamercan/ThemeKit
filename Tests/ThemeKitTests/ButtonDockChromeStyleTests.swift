@@ -145,6 +145,62 @@ final class ButtonDockChromeStyleTests: XCTestCase {
                        "the dock's own bottom inset must reach the style")
     }
 
+    /// An inset that keeps moving by less than a point must not reach the style
+    /// again: the style pads by it, so each write is another layout pass.
+    func testSubPointInsetChangesDoNotReachTheStyle() {
+        let recorder = DockConfigurationRecorder()
+        let root = Color.clear
+            .buttonDock { Text("Continue") }
+            .buttonDockChromeStyle(RecordingDockStyle(recorder: recorder))
+        let controller = UIHostingController(rootView: root)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        func settle(_ bottom: CGFloat) -> CGFloat {
+            controller.additionalSafeAreaInsets.bottom = bottom
+            controller.view.setNeedsLayout()
+            controller.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+            return recorder.values.last?.safeAreaBottomInset ?? -1
+        }
+
+        let first = settle(10 + 1.0 / 3)
+        for _ in 0..<3 {
+            XCTAssertEqual(settle(10 + 2.0 / 3), first, "a third of a point reached the style")
+            XCTAssertEqual(settle(10 + 1.0 / 3), first, "a third of a point reached the style")
+        }
+        // Control: a whole point still does.
+        XCTAssertGreaterThanOrEqual(settle(12), first + 1, "a real inset change must reach the style")
+    }
+
+    /// Pushing a screen whose dock pads by the inset must settle. Before the
+    /// sub-point guard the inset flipped by floating-point noise on 3x screens
+    /// and the push never returned; the style stops following the inset after
+    /// `limit` draws, so a regression fails here instead of hanging the suite.
+    func testPushingAStyledDockSettles() {
+        let recorder = DockConfigurationRecorder()
+        let limit = 200
+        let navigation = UINavigationController(rootViewController: UIHostingController(rootView: Text("Root")))
+        let window = UIWindow(frame: UIScreen.main.bounds)
+        window.rootViewController = navigation
+        window.isHidden = false
+        defer { window.isHidden = true }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+
+        let screen = ScrollView { Text("Body") }
+            .buttonDock { Text("Continue") }
+            .buttonDockChromeStyle(InsetPaddedDockStyle(recorder: recorder, limit: limit))
+        navigation.pushViewController(UIHostingController(rootView: screen), animated: true)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
+
+        XCTAssertLessThan(recorder.values.count, limit,
+                          "layout never settled; last insets: \(recorder.values.suffix(4).map(\.safeAreaBottomInset))")
+        XCTAssertEqual(recorder.values.last?.safeAreaBottomInset ?? -1, window.safeAreaInsets.bottom, accuracy: 1,
+                       "the settled inset is the screen's own")
+    }
+
     /// Hosts a styled dock in a window with the given extra bottom inset and
     /// returns the inset the style was handed, after one settled layout pass.
     private func hostedDockInset(additionalBottom: CGFloat) -> CGFloat {
@@ -279,6 +335,24 @@ private struct RecordingDockStyle: ButtonDockChromeStyle {
     func makeBody(configuration: ButtonDockChromeStyleConfiguration) -> some View {
         recorder.values.append(configuration)
         return configuration.content
+    }
+}
+
+/// Pads the bar by the inset it is handed, as a host's own dock does. Stops
+/// following the inset after `limit` draws. The paddings are literals because
+/// the bar's height decides whether the measured inset picks up noise.
+private struct InsetPaddedDockStyle: ButtonDockChromeStyle {
+    let recorder: DockConfigurationRecorder
+    let limit: Int
+
+    @MainActor
+    func makeBody(configuration: ButtonDockChromeStyleConfiguration) -> some View {
+        recorder.values.append(configuration)
+        let inset = recorder.values.count < limit ? configuration.safeAreaBottomInset : 0
+        return configuration.content
+            .frame(maxWidth: .infinity)
+            .padding(.top, 16)
+            .padding(.bottom, max(24, inset))
     }
 }
 
